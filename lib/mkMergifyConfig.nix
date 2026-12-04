@@ -1,6 +1,6 @@
 /*
   mkMergifyConfig — generate a Mergify YAML configuration that automatically
-  merges dependabot PRs once all Hydra CI checks pass.
+  merges matching PRs (dependabot by default) once all Hydra CI checks pass.
 
   A check condition is emitted for every entry in `checks` using the pattern:
     check-success*=ci/hydra:<projectName>:*:<system>.<checkName>
@@ -10,6 +10,8 @@
     projectName – Hydra project name, used in the check condition strings (required)
     checks      – flake.checks attrset ({ system -> { name -> drv } }) (required)
     name        – derivation name for the generated file
+    match       – conditions selecting which PRs to merge
+    ruleName    – name of the generated pull request rule
 */
 {
   inputs,
@@ -21,6 +23,8 @@
   projectName,
   checks,
   name ? "mergify",
+  match ? ["author=dependabot[bot]"],
+  ruleName ? "Automatically merge dependabot updates",
 }: let
   inherit (pkgs) lib;
 
@@ -38,12 +42,8 @@
   mergifyConfig = {
     pull_request_rules = [
       {
-        name = "Automatically merge dependabot updates";
-        conditions =
-          [
-            "author=dependabot[bot]"
-          ]
-          ++ checkConditions;
+        name = ruleName;
+        conditions = match ++ checkConditions;
         actions.merge.method = "merge";
       }
     ];
